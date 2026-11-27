@@ -243,6 +243,23 @@ input AnthropicProviderConfigurationInput {
   url: Url
 }
 
+input ApplyPortableSettingsImportInput {
+  """
+  Required (and only used) when `mode` is `ACCEPT_KEYS`.
+  """
+  acceptedKeys: [PortableSettingRefInput!]
+  """
+  Revision returned by `previewPortableSettings`; both hashes must match.
+  """
+  expectedRevision: PortableSettingsRevisionInput!
+  file: Upload!
+  mode: PortableSettingsImportMode!
+  """
+  Subsets to import; omitted or empty means all of them.
+  """
+  subsets: [PortableSettingsSubset!]! = []
+}
+
 enum AssistantErrorReason {
   CONTEXT_EXCEEDED
   INVALID_MODEL
@@ -884,6 +901,7 @@ enum CertificateErrorReason {
   INVALID_P12
   INVALID_PASSWORD
   INVALID_PRIVATE_KEY
+  UNABLE_TO_READ
 }
 
 input CertificateInput @oneOf {
@@ -900,12 +918,39 @@ type CertificateUserError implements UserError {
   reason: CertificateErrorReason!
 }
 
+union ClearOOBInteractionsError = PermissionDeniedUserError | ReadOnlyUserError | OtherUserError
+
+type ClearOOBInteractionsPayload {
+  deletedIds: [ID!]
+  error: ClearOOBInteractionsError
+}
+
 type ClearReplayEntryDraftPayload {
   entry: ReplayEntry
 }
 
 type ClearSitemapEntriesPayload {
   deletedIds: [ID!]!
+}
+
+type ClientCertificate {
+  allowlist: [String!]
+  denylist: [String!]
+  enabled: Boolean!
+  id: ID!
+  metadata: ImportCertificateMetadata!
+  rank: String!
+}
+
+union ClientCertificateError = InvalidGlobTermsUserError | CertificateUserError | OtherUserError
+
+input ClientCertificateInputKind @oneOf {
+  p12: ClientCertificateInputP12
+}
+
+input ClientCertificateInputP12 {
+  file: Upload!
+  password: Sensitive!
 }
 
 enum CloudErrorReason {
@@ -921,6 +966,11 @@ type CloudUser {
   assistantUsage: AssistantUsage! @cloud
   id: ID!
   plugins: [PluginFrontend!]!
+  portableSettings: PortableSettings!
+  previewPortableSettings(
+    data: JSON!
+    subsets: [PortableSettingsSubset!]! = []
+  ): PortableSettingsPreview!
   profile: UserProfile! @cloud
   settings: UserSettings
 }
@@ -928,6 +978,29 @@ type CloudUser {
 type CloudUserError implements UserError {
   code: String!
   reason: CloudErrorReason!
+}
+
+enum CompressStage {
+  APPLY
+  CLEAN
+  TRAIN
+}
+
+type CompressTask implements Task {
+  createdAt: DateTime!
+  id: ID!
+  percent: Int!
+  projectId: ID!
+  samplesDone: Int!
+  samplesTarget: Int!
+  stage: CompressStage!
+}
+
+enum CompressionState {
+  APPLYING
+  COMPRESSED
+  NOT_COMPRESSED
+  TRAINING
 }
 
 type ConnectionInfo {
@@ -1084,7 +1157,19 @@ type CreateFindingPayload {
   finding: Finding
 }
 
+union CreateOOBSessionError =
+  | OOBUserError
+  | PermissionDeniedUserError
+  | ReadOnlyUserError
+  | OtherUserError
+
+type CreateOOBSessionPayload {
+  error: CreateOOBSessionError
+  session: OOBSession
+}
+
 input CreateProjectInput {
+  compressed: Boolean! = false
   name: String!
   temporary: Boolean!
 }
@@ -1342,6 +1427,15 @@ type CreatedLogLinesPayload {
   lines: [LogLine!]!
 }
 
+type CreatedOOBInteractionPayload {
+  interactionEdge: OOBInteractionEdge!
+  snapshot: Snapshot!
+}
+
+type CreatedOOBSessionPayload {
+  session: OOBSession!
+}
+
 type CreatedPluginEventPayload {
   eventArgs: [JsonRaw!]!
   eventName: String!
@@ -1546,7 +1640,11 @@ type DataImportResult {
   summary: DataImportSummary
 }
 
-union DataImportSummary = TamperSummary | FindingsSummary | PluginPackageDataSummary
+union DataImportSummary =
+  | TamperSummary
+  | FindingsSummary
+  | PluginPackageDataSummary
+  | PortableSettingsSummary
 
 """
 A datetime with timezone offset.
@@ -1608,6 +1706,10 @@ type DeleteBackupPayload {
 
 type DeleteBrowserPayload {
   deletedId: ID
+}
+
+type DeleteClientCertificatePayload {
+  id: ID!
 }
 
 type DeleteDNSRewritePayload {
@@ -1771,6 +1873,10 @@ type DeletedBrowserPayload {
   deletedBrowserId: ID!
 }
 
+type DeletedClientCertificatePayload {
+  id: ID!
+}
+
 type DeletedDNSRewritePayload {
   deletedId: ID!
 }
@@ -1809,6 +1915,11 @@ type DeletedInterceptEntryPayload {
 
 type DeletedInterceptMessagePayload {
   deletedMessageId: ID!
+  snapshot: Snapshot!
+}
+
+type DeletedOOBInteractionsPayload {
+  deletedInteractionIds: [ID!]!
   snapshot: Snapshot!
 }
 
@@ -1883,6 +1994,12 @@ type DuplicateAutomateSessionPayload {
   session: AutomateSession
 }
 
+type DuplicatePortableSettings {
+  rejected: [JSON!]!
+  selected: JSON!
+  setting: PortableSettingRef!
+}
+
 scalar Duration
 
 type Environment {
@@ -1953,6 +2070,13 @@ type ExportPluginPackageDataPayload {
   export: DataExportOnDemand
 }
 
+input ExportPortableSettingsInput {
+  """
+  Subsets to export; omitted or empty means all of them.
+  """
+  subsets: [PortableSettingsSubset!]! = []
+}
+
 union ExportSitemapEntriesError = PermissionDeniedUserError | OtherUserError
 
 input ExportSitemapEntriesFilter @oneOf {
@@ -2009,6 +2133,16 @@ type FilterPresetEdge {
   The item at the end of the edge
   """
   node: FilterPreset!
+}
+
+type FilteredInterceptEntry {
+  filteredEntryId: ID!
+  snapshot: Snapshot!
+}
+
+type FilteredRequest {
+  filteredRequestId: ID!
+  snapshot: Snapshot!
 }
 
 type Finding {
@@ -2179,6 +2313,11 @@ type GuestAuthenticationPayload {
 type GuestUser {
   id: ID!
   plugins: [PluginFrontend!]!
+  portableSettings: PortableSettings!
+  previewPortableSettings(
+    data: JSON!
+    subsets: [PortableSettingsSubset!]! = []
+  ): PortableSettingsPreview!
   settings: UserSettings
 }
 
@@ -2222,12 +2361,49 @@ scalar Image
 
 union ImportCertificateError = CertificateUserError | OtherUserError
 
+type ImportCertificateFingerprint {
+  algorithm: String!
+  digest: String!
+}
+
 input ImportCertificateInput {
   certificate: CertificateInput!
 }
 
+type ImportCertificateMetadata {
+  fingerprint: ImportCertificateFingerprint!
+  issuer: ImportCertificateSubject!
+  subject: ImportCertificateSubject!
+  validity: ImportCertificateValidity!
+}
+
 type ImportCertificatePayload {
   error: ImportCertificateError
+}
+
+type ImportCertificateSubject {
+  commonName: String!
+  country: String!
+  organization: String!
+  organizationalUnit: String!
+}
+
+type ImportCertificateValidity {
+  notAfter: String!
+  notBefore: String!
+}
+
+input ImportClientCertificateInput {
+  allowlist: [String!]
+  denylist: [String!]
+  enabled: Boolean!
+  global: Boolean!
+  kind: ClientCertificateInputKind!
+}
+
+type ImportClientCertificatePayload {
+  certificate: ClientCertificate
+  error: ClientCertificateError
 }
 
 input ImportDataInput @oneOf {
@@ -2246,6 +2422,10 @@ input ImportPluginPackageDataInput {
 
 input ImportTamperRuleInput {
   file: Upload!
+}
+
+type ImportedClientCertificatePayload {
+  certificate: ClientCertificate!
 }
 
 union InstallBrowserError = UnsupportedPlatformUserError | CloudUserError | OtherUserError
@@ -2541,10 +2721,12 @@ type MoveTamperRulePayload {
 }
 
 type MutationRoot {
+  applyPortableSettingsImport(input: ApplyPortableSettingsImportInput!): DataImportResult!
   cancelAutomateTask(id: ID!): CancelAutomateTaskPayload!
   cancelBackupTask(id: ID!): CancelBackupTaskPayload!
   cancelRestoreBackupTask(id: ID!): CancelRestoreBackupTaskPayload!
   cancelTask(id: ID!): CancelTaskPayload!
+  clearOOBInteractions: ClearOOBInteractionsPayload!
   clearReplayEntryDraft(id: ID!, kind: ReplaySessionKind!): ClearReplayEntryDraftPayload!
   clearSitemapEntries: ClearSitemapEntriesPayload!
   createAIModel(input: CreateAIModelInput!): CreateAIModelPayload!
@@ -2557,6 +2739,7 @@ type MutationRoot {
   createEnvironment(input: CreateEnvironmentInput!): CreateEnvironmentPayload! @cloud
   createFilterPreset(input: CreateFilterPresetInput!): CreateFilterPresetPayload! @cloud
   createFinding(requestId: ID!, input: CreateFindingInput!): CreateFindingPayload!
+  createOOBSession: CreateOOBSessionPayload!
   createProject(input: CreateProjectInput!): CreateProjectPayload! @cloud
   createReplayPipelineHttpSession(
     input: CreateReplayPipelineSessionInput!
@@ -2587,6 +2770,7 @@ type MutationRoot {
   deleteAutomateSession(id: ID!): DeleteAutomateSessionPayload!
   deleteBackup(id: ID!): DeleteBackupPayload!
   deleteBrowser: DeleteBrowserPayload!
+  deleteClientCertificate(id: ID!): DeleteClientCertificatePayload!
   deleteDataExport(id: ID!): DeleteDataExportPayload!
   deleteDnsRewrite(id: ID!): DeleteDNSRewritePayload!
   deleteDnsUpstream(id: ID!): DeleteDNSUpstreamPayload!
@@ -2614,6 +2798,7 @@ type MutationRoot {
   exportFindings(input: ExportFindingsInput!): ExportFindingsPayload!
   exportPluginPackageData(input: ExportPluginPackageDataInput!): ExportPluginPackageDataPayload!
     @cloud
+  exportPortableSettings(input: ExportPortableSettingsInput!): DataExportOnDemand!
   exportSitemapEntries(input: ExportSitemapEntriesInput!): ExportSitemapEntriesPayload! @cloud
   exportTamper(input: ExportTamperInput!): ExportTamperPayload! @cloud
   forwardInterceptMessage(
@@ -2623,6 +2808,7 @@ type MutationRoot {
   globalizeWorkflow(id: ID!): GlobalizeWorkflowPayload!
   hideFindings(input: HideFindingsInput): HideFindingsPayload!
   importCertificate(input: ImportCertificateInput!): ImportCertificatePayload!
+  importClientCertificate(input: ImportClientCertificateInput!): ImportClientCertificatePayload!
   importData(input: ImportDataInput!): DataImportResult! @cloud
   installBrowser: InstallBrowserPayload! @cloud
   installPluginPackage(input: InstallPluginPackageInput!): InstallPluginPackagePayload! @cloud
@@ -2635,6 +2821,7 @@ type MutationRoot {
   pauseAutomateTask(id: ID!): PauseAutomateTaskPayload!
   pauseIntercept: PauseInterceptPayload!
   persistProject(id: ID!): PersistProjectPayload!
+  rankClientCertificate(id: ID!, input: RankInput!): RankClientCertificatePayload!
   rankDnsRewrite(id: ID!, input: RankInput!): RankDNSRewritePayload!
   rankReplaySession(id: ID!, input: RankInput!): RankReplaySessionPayload!
   rankReplaySessionCollection(id: ID!, input: RankInput!): RankReplaySessionCollectionPayload!
@@ -2694,6 +2881,7 @@ type MutationRoot {
   ): StartDeleteStreamWsMessageTaskPayload!
   startExportRequestsTask(input: StartExportRequestsTaskInput!): StartExportRequestsTaskPayload!
     @cloud
+  startProjectCompressTask(projectId: ID!): StartCompressTaskPayload!
   startReplayTask(sessionId: ID!): StartReplayTaskPayload! @cloud
   stopReplayWsTasks(taskIds: [ID!]!): StopReplayWsTaskPayload!
   testAIProvider(input: TestAIProviderInput!): TestAIProviderPayload! @cloud
@@ -2719,11 +2907,16 @@ type MutationRoot {
   updateAutomateSession(id: ID!, input: UpdateAutomateSessionInput!): UpdateAutomateSessionPayload!
     @cloud
   updateBrowser: UpdateBrowserPayload! @cloud
+  updateClientCertificate(
+    id: ID!
+    input: UpdateClientCertificateInput!
+  ): UpdateClientCertificatePayload!
   updateDnsRewrite(id: ID!, input: UpdateDNSRewriteInput!): UpdateDNSRewritePayload!
   updateDnsUpstream(id: ID!, input: UpdateDNSUpstreamInput!): UpdateDNSUpstreamPayload!
   updateEnvironment(id: ID!, input: UpdateEnvironmentInput!): UpdateEnvironmentPayload! @cloud
   updateFilterPreset(id: ID!, input: UpdateFilterPresetInput!): UpdateFilterPresetPayload!
   updateFinding(id: ID!, input: UpdateFindingInput!): UpdateFindingPayload!
+  updatePortableSettings(input: UpdatePortableSettingsInput!): UpdatePortableSettingsPayload!
   updateReplayEntryDraft(
     id: ID!
     input: UpdateReplayEntryDraftInput!
@@ -2738,6 +2931,8 @@ type MutationRoot {
   ): UpdateReplaySessionSettingsPayload!
   updateRequestMetadata(id: ID!, input: UpdateRequestMetadataInput!): UpdateRequestMetadataPayload!
   updateScope(id: ID!, input: UpdateScopeInput!): UpdateScopePayload!
+  updateStream(id: ID!, input: UpdateStreamInput!): UpdateStreamPayload!
+  updateStreamWsMessage(id: ID!, input: UpdateStreamWsMessageInput!): UpdateStreamWsMessagePayload!
   updateTamperRule(id: ID!, input: UpdateTamperRuleInput!): UpdateTamperRulePayload!
   updateUpstreamPlugin(id: ID!, input: UpdateUpstreamPluginInput!): UpdateUpstreamPluginPayload!
   updateUpstreamProxyHttp(
@@ -2767,8 +2962,85 @@ type NewerVersionUserError implements UserError {
   version: Int!
 }
 
+type OOBInteraction {
+  fullId: String!
+  id: ID!
+  metadata: OOBInteractionMetadata
+  protocol: OobInteractionProtocol!
+  rawRequest: String!
+  rawResponse: String
+  remoteAddress: String!
+  timestamp: Timestamp!
+}
+
+type OOBInteractionConnection {
+  count: Count!
+  """
+  A list of edges.
+  """
+  edges: [OOBInteractionEdge!]!
+  """
+  A list of nodes.
+  """
+  nodes: [OOBInteraction!]!
+  """
+  Information to aid in pagination.
+  """
+  pageInfo: PageInfo!
+  snapshot: Snapshot!
+}
+
+"""
+An edge in a connection.
+"""
+type OOBInteractionEdge {
+  """
+  A cursor for use in pagination
+  """
+  cursor: String!
+  """
+  The item at the end of the edge
+  """
+  node: OOBInteraction!
+}
+
+union OOBInteractionMetadata = OOBInteractionMetadataDns | OOBInteractionMetadataSmtp
+
+type OOBInteractionMetadataDns {
+  queryType: String!
+}
+
+type OOBInteractionMetadataSmtp {
+  from: String!
+}
+
+type OOBSession {
+  createdAt: Timestamp!
+  hostname: String!
+}
+
+type OOBUserError implements UserError {
+  code: String!
+  reason: OobErrorReason!
+}
+
 type OnboardingState {
   analytic: Boolean!
+}
+
+enum OobErrorReason {
+  SERVER_UNAVAILABLE
+}
+
+enum OobInteractionProtocol {
+  DNS
+  FTP
+  HTTP
+  HTTPS
+  LDAP
+  RESPONDER
+  SMB
+  SMTP
 }
 
 enum OpenAIProviderAPI {
@@ -3010,8 +3282,75 @@ type PluginWorkflow implements Plugin {
 
 scalar Port
 
+type PortableSettingRef {
+  identifier: String!
+  subset: PortableSettingsSubset!
+}
+
+input PortableSettingRefInput {
+  identifier: String!
+  subset: PortableSettingsSubset!
+}
+
+type PortableSettings {
+  data: JSON!
+}
+
+type PortableSettingsChangedPayload {
+  settings: PortableSettings!
+}
+
+enum PortableSettingsImportMode {
+  ACCEPT_KEYS
+  OVERWRITE_ALL
+  SKIP_COLLISIONS
+}
+
+union PortableSettingsIssue = UnknownPortableSettings | DuplicatePortableSettings
+
+type PortableSettingsPreview {
+  collisions: [PortableSettingsPreviewCollision!]!
+  deletes: [PortableSettingsPreviewEntry!]!
+  issues: [PortableSettingsIssue!]!
+  new: [PortableSettingsPreviewEntry!]!
+  revision: PortableSettingsRevision!
+}
+
+type PortableSettingsPreviewCollision {
+  after: JSON!
+  before: JSON!
+  setting: PortableSettingRef!
+}
+
+type PortableSettingsPreviewEntry {
+  setting: PortableSettingRef!
+  value: JSON!
+}
+
+type PortableSettingsRevision {
+  acknowledgement: String!
+  storage: String!
+}
+
+input PortableSettingsRevisionInput {
+  acknowledgement: String!
+  storage: String!
+}
+
+enum PortableSettingsSubset {
+  SHORTCUTS
+  SIDEBAR
+}
+
+type PortableSettingsSummary {
+  imported: Int!
+  overwritten: Int!
+  skipped: Int!
+}
+
 type Project {
   backups: [Backup!]!
+  compressionState: CompressionState!
   createdAt: DateTime!
   id: ID!
   name: String!
@@ -3040,10 +3379,12 @@ input ProjectConfigStreamInput {
 }
 
 enum ProjectErrorReason {
+  COMPRESSING
   DELETING
   EXPORTING
   INVALID_VERSION
   NOT_READY
+  POOL_BUSY
   TOO_RECENT
 }
 
@@ -3088,6 +3429,8 @@ type QueryRoot {
   backupTasks: [BackupTask!]!
   backups: [Backup!]!
   browser: Browser
+  clientCertificate(id: ID!): ClientCertificate!
+  clientCertificates: [ClientCertificate!]!
   currentProject: CurrentProject
   dataExport(id: ID!): DataExport
   dataExports: [DataExport!]!
@@ -3149,6 +3492,8 @@ type QueryRoot {
   ): InterceptMessageConnection!
   interceptOptions: InterceptOptions!
   interceptStatus: InterceptStatus!
+  oobInteractions(after: String, before: String, first: Int, last: Int): OOBInteractionConnection!
+  oobSession: OOBSession
   passthroughOptions: PassthroughOptions
   pluginPackage(id: ID!): PluginPackage
   pluginPackageByManifest(manifestId: ID!): PluginPackage
@@ -3256,6 +3601,10 @@ input RangeInput {
 }
 
 scalar Rank
+
+type RankClientCertificatePayload {
+  certificate: ClientCertificate!
+}
 
 type RankDNSRewritePayload {
   rewrite: DNSRewrite!
@@ -3897,6 +4246,7 @@ input RequestSourceInput @oneOf {
 
 type Response {
   alteration: Alteration!
+  bodyFile: ResponseBodyFile
   createdAt: Timestamp!
   downloadUri: Uri!
   edited: Boolean!
@@ -3906,6 +4256,11 @@ type Response {
   raw: Blob!
   roundtripTime: Int!
   statusCode: Int!
+}
+
+type ResponseBodyFile {
+  downloadUri: Uri!
+  extension: String!
 }
 
 input ResponseRawInput {
@@ -4248,6 +4603,13 @@ type StartAutomateTaskPayload {
   automateTask: AutomateTask
 }
 
+union StartCompressTaskError = TaskInProgressUserError | OtherUserError
+
+type StartCompressTaskPayload {
+  error: StartCompressTaskError
+  task: CompressTask
+}
+
 input StartDeleteStreamWsMessageTaskInput {
   ids: [ID!]!
 }
@@ -4257,10 +4619,9 @@ type StartDeleteStreamWsMessageTaskPayload {
 }
 
 input StartExportRequestsTaskInput {
-  filter: HTTPQLInput
   format: DataExportFormat!
   includeRaw: Boolean!
-  scopeId: ID
+  selection: StartExportRequestsTaskSelection!
 }
 
 type StartExportRequestsTaskPayload {
@@ -4269,6 +4630,16 @@ type StartExportRequestsTaskPayload {
 }
 
 union StartExportRequestsTaskPayloadError = PermissionDeniedUserError | OtherUserError
+
+input StartExportRequestsTaskQueryInput {
+  filter: HTTPQLInput
+  scopeId: ID
+}
+
+input StartExportRequestsTaskSelection @oneOf {
+  ids: [ID!]
+  query: StartExportRequestsTaskQueryInput
+}
 
 union StartReplayTaskError =
   | UnknownIdUserError
@@ -4349,6 +4720,7 @@ type StoreUserError implements UserError {
 }
 
 type Stream {
+  color: String
   createdAt: Timestamp!
   direction: StreamDirection!
   host: String!
@@ -4427,6 +4799,7 @@ input StreamQLInput {
 }
 
 type StreamWsMessage {
+  color: String
   edits: [StreamWsMessageEditRef!]!
   head: StreamWsMessageEdit!
   id: ID!
@@ -4516,6 +4889,8 @@ type SubscriptionRoot {
   createdInterceptEntry(filter: HTTPQLInput, scopeId: ID): CreatedInterceptEntryPayload!
   createdInterceptMessage: CreatedInterceptMessagePayload!
   createdLogLines(duration: Duration!): CreatedLogLinesPayload!
+  createdOOBInteraction: CreatedOOBInteractionPayload!
+  createdOOBSession: CreatedOOBSessionPayload!
   createdPluginEvent: CreatedPluginEventPayload!
   createdPluginPackage: CreatedPluginPackagePayload!
   createdProject: CreatedProjectPayload!
@@ -4539,6 +4914,7 @@ type SubscriptionRoot {
   deletedAutomateTask: DeletedAutomateTaskPayload!
   deletedBackup: DeletedBackupPayload!
   deletedBrowser: DeletedBrowserPayload!
+  deletedClientCertificate: DeletedClientCertificatePayload!
   deletedDataExport: DeletedDataExportPayload!
   deletedDnsRewrite: DeletedDNSRewritePayload!
   deletedDnsUpstream: DeletedDNSUpstreamPayload!
@@ -4548,6 +4924,7 @@ type SubscriptionRoot {
   deletedHostedFile: DeletedHostedFilePayload!
   deletedInterceptEntry: DeletedInterceptEntryPayload!
   deletedInterceptMessage: DeletedInterceptMessagePayload!
+  deletedOOBInteractions: DeletedOOBInteractionsPayload!
   deletedPluginPackage: DeletedPluginPackagePayload!
   deletedPluginPackageData(packageId: ID): DeletedPluginPackageDataPayload!
   deletedProject: DeletedProjectPayload!
@@ -4567,6 +4944,7 @@ type SubscriptionRoot {
   finishedDeleteInterceptEntriesTask: FinishedDeleteInterceptEntriesTaskPayload!
   finishedRestoreBackupTask: FinishedRestoreBackupTaskPayload!
   finishedTask: FinishedTaskPayload!
+  importedClientCertificate: ImportedClientCertificatePayload!
   installedBrowser: UploadedBrowserPayload!
   selectedProject: SelectedProjectPayload!
   startedBackupTask: StartedBackupTaskPayload!
@@ -4583,7 +4961,9 @@ type SubscriptionRoot {
   updatedAutomateTask: UpdatedAutomateTaskPayload!
   updatedBackup: UpdatedBackupPayload!
   updatedBrowser: UpdatedBrowserPayload!
+  updatedClientCertificate: UpdatedClientCertificatePayload!
   updatedCloudStatus: UpdatedCloudStatusPayload!
+  updatedCompressTask: UpdatedCompressTaskPayload!
   updatedDataExport: UpdatedDataExportPayload!
   updatedDeleteInterceptEntriesTask: UpdatedDeleteInterceptEntriesTaskPayload!
   updatedDnsRewrite: UpdatedDNSRewritePayload!
@@ -4610,6 +4990,7 @@ type SubscriptionRoot {
   updatedRequestMetadata: UpdatedRequestMetadataPayload!
   updatedScope: UpdatedScopePayload!
   updatedSitemapEntry(scopeId: ID): UpdatedSitemapEntryPayload!
+  updatedStream: UpdatedStreamPayload!
   updatedStreamWsMessage(filter: StreamQLInput): UpdatedStreamWsMessagePayload!
   updatedTamperRule: UpdatedTamperRulePayload!
   updatedTamperRuleCollection: UpdatedTamperRuleCollectionPayload!
@@ -4621,6 +5002,7 @@ type SubscriptionRoot {
   updatedViewerSettings: UpdatedViewerSettingsPayload!
   updatedWorkflow: UpdatedWorkflowPayload!
   uploadedHostedFile: UploadedHostedFilePayload!
+  viewerPortableSettingsChanged: PortableSettingsChangedPayload!
 }
 
 input TamperExportScopeInput @oneOf {
@@ -4892,9 +5274,18 @@ input TamperOperationStreamWsMessageRawInput {
   replacer: TamperReplacerInput!
 }
 
-union TamperReplacer = TamperReplacerTerm | TamperReplacerWorkflow
+union TamperReplacer = TamperReplacerTerm | TamperReplacerEnvironment | TamperReplacerWorkflow
+
+type TamperReplacerEnvironment {
+  variableName: String!
+}
+
+input TamperReplacerEnvironmentInput {
+  variableName: String!
+}
 
 input TamperReplacerInput @oneOf {
+  environment: TamperReplacerEnvironmentInput
   term: TamperReplacerTermInput
   workflow: TamperReplacerWorkflowInput
 }
@@ -5290,6 +5681,10 @@ type UnknownIdUserError implements UserError {
   id: ID!
 }
 
+type UnknownPortableSettings {
+  data: JSON!
+}
+
 type UnsupportedPlatformUserError implements UserError {
   code: String!
 }
@@ -5360,6 +5755,17 @@ type UpdateBrowserPayload {
   error: UpdateBrowserError
 }
 
+input UpdateClientCertificateInput {
+  allowlist: [String!]
+  denylist: [String!]
+  enabled: Boolean!
+}
+
+type UpdateClientCertificatePayload {
+  certificate: ClientCertificate
+  error: ClientCertificateError
+}
+
 union UpdateDNSRewriteError = UnknownIdUserError | OtherUserError
 
 input UpdateDNSRewriteInput {
@@ -5427,6 +5833,22 @@ type UpdateFindingPayload {
   finding: Finding
 }
 
+input UpdatePortableSettingsInput {
+  data: JSON!
+  """
+  Revision `previewPortableSettings` returned; both hashes must match.
+  """
+  expectedRevision: PortableSettingsRevisionInput!
+  """
+  Subsets to write; omitted or empty means all of them.
+  """
+  subsets: [PortableSettingsSubset!]! = []
+}
+
+type UpdatePortableSettingsPayload {
+  settings: PortableSettings!
+}
+
 input UpdateReplayEntryDraftInput @oneOf {
   http: UpdateReplayEntryHttpDraftInput
   httpPipeline: UpdateReplayEntryHttpPipelineDraftInput
@@ -5491,6 +5913,28 @@ input UpdateScopeInput {
 type UpdateScopePayload {
   error: UpdateScopeError
   scope: Scope
+}
+
+union UpdateStreamError = UnknownIdUserError | OtherUserError
+
+input UpdateStreamInput {
+  color: String
+}
+
+type UpdateStreamPayload {
+  error: UpdateStreamError
+  stream: Stream
+}
+
+union UpdateStreamWsMessageError = UnknownIdUserError | OtherUserError
+
+input UpdateStreamWsMessageInput {
+  color: String
+}
+
+type UpdateStreamWsMessagePayload {
+  error: UpdateStreamWsMessageError
+  message: StreamWsMessage
 }
 
 union UpdateTamperRuleError =
@@ -5616,8 +6060,16 @@ type UpdatedBrowserPayload {
   browser: Browser!
 }
 
+type UpdatedClientCertificatePayload {
+  certificate: ClientCertificate!
+}
+
 type UpdatedCloudStatusPayload {
   cloudStatus: CloudStatus!
+}
+
+type UpdatedCompressTaskPayload {
+  task: CompressTask!
 }
 
 type UpdatedDNSRewritePayload {
@@ -5668,10 +6120,12 @@ type UpdatedInstanceSettingsPayload {
   settings: InstanceSettings!
 }
 
-type UpdatedInterceptEntryPayload {
+type UpdatedInterceptEntry {
   interceptEntryEdge(order: InterceptEntryOrderInput): InterceptEntryEdge!
   snapshot: Snapshot!
 }
+
+union UpdatedInterceptEntryPayload = UpdatedInterceptEntry | FilteredInterceptEntry
 
 type UpdatedInterceptOptionsPayload {
   options: InterceptOptions!
@@ -5721,15 +6175,17 @@ type UpdatedReplaySessionPayload {
   snapshot: Snapshot!
 }
 
+type UpdatedRequest {
+  requestEdge(order: RequestResponseOrderInput): RequestEdge!
+  snapshot: Snapshot!
+}
+
 type UpdatedRequestMetadataPayload {
   metadata: RequestMetadata!
   snapshot: Snapshot!
 }
 
-type UpdatedRequestPayload {
-  requestEdge(order: RequestResponseOrderInput): RequestEdge!
-  snapshot: Snapshot!
-}
+union UpdatedRequestPayload = UpdatedRequest | FilteredRequest
 
 type UpdatedScopePayload {
   scopeEdge: ScopeEdge!
@@ -5742,6 +6198,11 @@ type UpdatedSitemapEntryPayload {
   requestEdge(order: RequestResponseOrderInput): RequestEdge!
   sitemapEntryEdge: SitemapEntryEdge!
   snapshot: Snapshot!
+}
+
+type UpdatedStreamPayload {
+  snapshot: Snapshot!
+  stream: Stream!
 }
 
 type UpdatedStreamWsMessage {
