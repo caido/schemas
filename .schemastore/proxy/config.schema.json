@@ -7,6 +7,23 @@
         {
           "properties": {
             "version": {
+              "const": "0.58.4"
+            }
+          },
+          "required": [
+            "version"
+          ]
+        },
+        {
+          "$ref": "https://raw.githubusercontent.com/caido/schemas/proxy-v0.58.4/schemas/proxy/config.schema.json"
+        }
+      ]
+    },
+    {
+      "allOf": [
+        {
+          "properties": {
+            "version": {
               "const": "0.59.2"
             }
           },

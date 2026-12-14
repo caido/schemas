@@ -1,217 +1,48 @@
-type AIAwsProfile {
-  name: String!
-  region: String
-}
-
 enum AIErrorReason {
   INVALID_AUTHENTICATION
-  KIND_TAKEN
-  PROVIDER_ERROR
+  PROVIDER_NOT_CONFIGURED
   REQUEST_MALFORMED
-  SIGN_IN_DENIED
-  SIGN_IN_EXPIRED
 }
 
-type AIModel {
-  capabilities: AIModelCapabilities!
-  displayName: String!
-  """
-  Only custom models have one.
-  """
-  id: ID
-  limits: AIModelLimits
-  """
-  The model id sent to the provider, may contain `/`.
-  """
-  name: String!
-  providerId: ID!
-  reasoningEfforts: [AIReasoningEffort!]
-  source: AIModelSource!
+type AIProviderAnthropic {
+  apiKey: Sensitive!
 }
 
-type AIModelCapabilities {
-  compaction: AIModelCapabilitySupport!
-  reasoning: AIModelCapabilitySupport!
-  structuredOutput: AIModelCapabilitySupport!
-  temperature: AIModelCapabilitySupport!
-  toolCalling: AIModelCapabilitySupport!
+input AIProviderAnthropicInput {
+  apiKey: Sensitive!
 }
 
-input AIModelCapabilitiesInput {
-  compaction: AIModelCapabilitySupport!
-  reasoning: AIModelCapabilitySupport!
-  structuredOutput: AIModelCapabilitySupport!
-  temperature: AIModelCapabilitySupport!
-  toolCalling: AIModelCapabilitySupport!
+type AIProviderGoogle {
+  apiKey: Sensitive!
 }
 
-enum AIModelCapabilitySupport {
-  SUPPORTED
-  UNKNOWN
-  UNSUPPORTED
+input AIProviderGoogleInput {
+  apiKey: Sensitive!
 }
 
-type AIModelLimits {
-  context: Int
-  output: Int
-}
-
-input AIModelLimitsInput {
-  context: Int
-  output: Int
-}
-
-enum AIModelSource {
-  """
-  Shipped with Caido, it cannot be edited.
-  """
-  CATALOG
-  """
-  Added by the user. It replaces the catalog model of the same name.
-  """
-  CUSTOM
-}
-
-type AIProvider {
-  alias: Alias!
-  api: AIProviderAPI!
-  auth: AIProviderAuth
-  authStatus: AIProviderAuthStatus!
-  createdAt: DateTime!
-  id: ID!
-  kind: AIProviderKind!
-  """
-  Bedrock only.
-  """
-  region: String
-  updatedAt: DateTime!
+type AIProviderOpenAI {
+  apiKey: Sensitive!
   url: Url
 }
 
-enum AIProviderAPI {
-  ANTHROPIC
-  BEDROCK
-  CHATGPT_RESPONSE
-  GEMINI
-  OPENAI_COMPLETION
-  OPENAI_RESPONSE
-  OPENROUTER
-  XAI_COMPLETION
-  XAI_RESPONSE
+input AIProviderOpenAIInput {
+  apiKey: Sensitive!
+  url: Url
 }
 
-union AIProviderAuth =
-  | AIProviderAuthApiKey
-  | AIProviderAuthOAuth
-  | AIProviderAuthAws
-  | AIProviderAuthAwsProfile
-
-type AIProviderAuthApiKey {
+type AIProviderOpenRouter {
   apiKey: Sensitive!
 }
 
-input AIProviderAuthApiKeyInput {
+input AIProviderOpenRouterInput {
   apiKey: Sensitive!
 }
 
-type AIProviderAuthAws {
-  accessKeyId: Sensitive!
-  """
-  Whether the credentials are temporary, and so will expire.
-  """
-  hasSessionToken: Boolean!
-}
-
-input AIProviderAuthAwsInput {
-  accessKeyId: Sensitive!
-  secretAccessKey: Sensitive!
-  sessionToken: Sensitive
-}
-
-"""
-A profile from the AWS configuration of the machine running Caido.
-"""
-type AIProviderAuthAwsProfile {
-  profile: String!
-}
-
-"""
-A profile name from the AWS configuration of the machine running Caido.
-"""
-input AIProviderAuthAwsProfileInput {
-  profile: String!
-}
-
-input AIProviderAuthInput @oneOf {
-  apiKey: AIProviderAuthApiKeyInput
-  aws: AIProviderAuthAwsInput
-  awsProfile: AIProviderAuthAwsProfileInput
-}
-
-type AIProviderAuthOAuth {
-  expiresAt: DateTime
-}
-
-enum AIProviderAuthStatus {
-  INVALID
-  UNVERIFIED
-  VALID
-}
-
-input AIProviderConfigurationInput @oneOf {
-  anthropic: AnthropicProviderConfigurationInput
-  bedrock: BedrockProviderConfigurationInput
-  custom: CustomAIProviderConfigurationInput
-  gemini: GeminiProviderConfigurationInput
-  openAI: OpenAIProviderConfigurationInput
-  openRouter: OpenRouterProviderConfigurationInput
-  xai: XaiProviderConfigurationInput
-}
-
-enum AIProviderKind {
-  ANTHROPIC
-  BEDROCK
-  CHATGPT
-  CUSTOM
-  GEMINI
-  OPENAI
-  OPENROUTER
-  XAI
-}
-
-type AIProviderMetadata {
-  alias: Alias!
-  api: AIProviderAPI!
-  id: ID!
-  kind: AIProviderKind!
-}
-
-type AIProviderModels {
-  models: [AIModel!]!
-  provider: AIProviderMetadata!
-}
-
-enum AIProviderOAuthKind {
-  CHATGPT
-  XAI
-}
-
-type AIProviderOAuthTask implements Task {
-  createdAt: DateTime!
-  expiresAt: DateTime!
-  id: ID!
-  userCode: String!
-  verificationUrl: Url!
-  verificationUrlComplete: Url
-}
-
-enum AIReasoningEffort {
-  HIGH
-  LOW
-  MAX
-  MEDIUM
-  MINIMAL
-  XHIGH
+type AIProviders {
+  anthropic: AIProviderAnthropic
+  google: AIProviderGoogle
+  openai: AIProviderOpenAI
+  openrouter: AIProviderOpenRouter
 }
 
 type AIUserError implements UserError {
@@ -237,10 +68,6 @@ type AnalyticStatus {
   cloud: Boolean!
   enabled: Boolean!
   local: Boolean!
-}
-
-input AnthropicProviderConfigurationInput {
-  url: Url
 }
 
 enum AssistantErrorReason {
@@ -821,14 +648,6 @@ type BackupUserError implements UserError {
   reason: BackupErrorReason!
 }
 
-input BedrockProviderConfigurationInput {
-  region: String!
-  """
-  Requests stay signed for the region, so only a transparent proxy works.
-  """
-  url: Url
-}
-
 scalar Binary
 
 scalar Blob
@@ -949,43 +768,6 @@ type Count {
   value: Int!
 }
 
-union CreateAIModelError = UnknownIdUserError | NameTakenUserError | AIUserError | OtherUserError
-
-input CreateAIModelInput {
-  capabilities: AIModelCapabilitiesInput!
-  displayName: String!
-  limits: AIModelLimitsInput
-  """
-  The model id sent to the provider.
-  """
-  name: String!
-  providerId: ID!
-  reasoningEfforts: [AIReasoningEffort!]
-}
-
-type CreateAIModelPayload {
-  error: CreateAIModelError
-  model: AIModel
-}
-
-union CreateAIProviderError =
-  | AliasTakenUserError
-  | AIUserError
-  | PermissionDeniedUserError
-  | CloudUserError
-  | OtherUserError
-
-input CreateAIProviderInput {
-  alias: Alias!
-  auth: AIProviderAuthInput
-  configuration: AIProviderConfigurationInput!
-}
-
-type CreateAIProviderPayload {
-  error: CreateAIProviderError
-  provider: AIProvider
-}
-
 union CreateAssistantSessionError = PermissionDeniedUserError | CloudUserError | OtherUserError
 
 input CreateAssistantSessionInput {
@@ -1100,20 +882,20 @@ union CreateProjectPayloadError =
   | CloudUserError
   | OtherUserError
 
-union CreateReplayPipelineHttpSessionError =
+union CreateReplayPipelineHttpOneSessionError =
   | PermissionDeniedUserError
   | CloudUserError
   | OtherUserError
 
-type CreateReplayPipelineHttpSessionPayload {
-  error: CreateReplayPipelineHttpSessionError
-  session: ReplaySessionHttpPipeline
+type CreateReplayPipelineHttpOneSessionPayload {
+  error: CreateReplayPipelineHttpOneSessionError
+  session: ReplaySessionHttpOnePipeline
 }
 
 input CreateReplayPipelineSessionInput {
   collectionId: ID
   requestSources: [RequestSourceInput!]!
-  settings: ReplaySessionHttpPipelineSettingsInput!
+  settings: ReplaySessionHttpOnePipelineSettingsInput!
 }
 
 input CreateReplaySessionCollectionInput {
@@ -1250,10 +1032,6 @@ input CreateWorkflowInput {
 type CreateWorkflowPayload {
   error: CreateWorkflowError
   workflow: Workflow
-}
-
-type CreatedAIProviderPayload {
-  provider: AIProvider!
 }
 
 type CreatedAssistantMessagePayload {
@@ -1429,21 +1207,6 @@ type CurrentProject {
   readOnly: Boolean!
 }
 
-enum CustomAIProviderAPI {
-  ANTHROPIC
-  GEMINI
-  OPENAI_COMPLETION
-  OPENAI_RESPONSE
-  OPENROUTER
-  XAI_COMPLETION
-  XAI_RESPONSE
-}
-
-input CustomAIProviderConfigurationInput {
-  api: CustomAIProviderAPI!
-  url: Url!
-}
-
 type DNSIpResolver {
   ip: String!
 }
@@ -1546,7 +1309,7 @@ type DataImportResult {
   summary: DataImportSummary
 }
 
-union DataImportSummary = TamperSummary | FindingsSummary | PluginPackageDataSummary
+union DataImportSummary = TamperSummary | FindingsSummary
 
 """
 A datetime with timezone offset.
@@ -1557,32 +1320,6 @@ format, but it is always normalized to the UTC (Z) offset, e.g.
 "2022-01-12T04:00:19.12345Z".
 """
 scalar DateTime
-
-union DefinePluginPackageDataError = UnknownIdUserError | OtherUserError
-
-input DefinePluginPackageDataInput {
-  flags: PluginPackageDataFlagsInput!
-  key: String!
-}
-
-type DefinePluginPackageDataPayload {
-  error: DefinePluginPackageDataError
-  success: Boolean!
-}
-
-union DeleteAIModelError = UnknownIdUserError | OtherUserError
-
-type DeleteAIModelPayload {
-  deletedId: ID
-  error: DeleteAIModelError
-}
-
-union DeleteAIProviderError = UnknownIdUserError | OtherUserError
-
-type DeleteAIProviderPayload {
-  deletedId: ID
-  error: DeleteAIProviderError
-}
 
 type DeleteAssistantSessionPayload {
   deletedId: ID
@@ -1670,13 +1407,6 @@ type DeleteInterceptEntryPayload {
   userError: DeleteInterceptEntryError
 }
 
-union DeletePluginPackageDataError = UnknownIdUserError | OtherUserError
-
-type DeletePluginPackageDataPayload {
-  error: DeletePluginPackageDataError
-  success: Boolean!
-}
-
 type DeleteProjectPayload {
   deletedId: ID
   error: DeleteProjectPayloadError
@@ -1733,10 +1463,6 @@ union DeleteWorkflowError = UnknownIdUserError | ReadOnlyUserError | OtherUserEr
 type DeleteWorkflowPayload {
   deletedId: ID
   error: DeleteWorkflowError
-}
-
-type DeletedAIProviderPayload {
-  deletedProviderId: ID!
 }
 
 type DeletedAssistantSessionPayload {
@@ -1810,11 +1536,6 @@ type DeletedInterceptEntryPayload {
 type DeletedInterceptMessagePayload {
   deletedMessageId: ID!
   snapshot: Snapshot!
-}
-
-type DeletedPluginPackageDataPayload {
-  key: String!
-  packageId: ID!
 }
 
 type DeletedPluginPackagePayload {
@@ -1918,18 +1639,6 @@ type ExpiredViewerProfilePayload {
   expiredAt: Timestamp!
 }
 
-union ExportAutomateEntriesError = PermissionDeniedUserError | OtherUserError
-
-input ExportAutomateEntriesInput {
-  sessions: [ID!]!
-  settings: DataExportSettingsInput!
-}
-
-type ExportAutomateEntriesPayload {
-  error: ExportAutomateEntriesError
-  export: DataExportOnDemand
-}
-
 union ExportFindingsError = PermissionDeniedUserError | OtherUserError
 
 input ExportFindingsInput @oneOf {
@@ -1939,17 +1648,6 @@ input ExportFindingsInput @oneOf {
 
 type ExportFindingsPayload {
   error: ExportFindingsError
-  export: DataExportOnDemand
-}
-
-union ExportPluginPackageDataError = PermissionDeniedUserError | OtherUserError
-
-input ExportPluginPackageDataInput {
-  filter: PluginPackageDataFilter!
-}
-
-type ExportPluginPackageDataPayload {
-  error: ExportPluginPackageDataError
   export: DataExportOnDemand
 }
 
@@ -2144,10 +1842,6 @@ input ForwardInterceptStreamWsMessageInput {
   updateRaw: Blob!
 }
 
-input GeminiProviderConfigurationInput {
-  url: Url
-}
-
 type GlobalConfig {
   address: String!
   project: GlobalConfigProject!
@@ -2232,15 +1926,10 @@ type ImportCertificatePayload {
 
 input ImportDataInput @oneOf {
   findings: ImportFindingsInput
-  pluginPackageData: ImportPluginPackageDataInput
   tamper: ImportTamperRuleInput
 }
 
 input ImportFindingsInput {
-  file: Upload!
-}
-
-input ImportPluginPackageDataInput {
   file: Upload!
 }
 
@@ -2284,6 +1973,7 @@ type InstallPluginPackagesPayload {
 }
 
 type InstanceSettings {
+  aiProviders: AIProviders!
   analytic: AnalyticStatus!
   network: NetworkState!
   onboarding: OnboardingState!
@@ -2547,8 +2237,6 @@ type MutationRoot {
   cancelTask(id: ID!): CancelTaskPayload!
   clearReplayEntryDraft(id: ID!, kind: ReplaySessionKind!): ClearReplayEntryDraftPayload!
   clearSitemapEntries: ClearSitemapEntriesPayload!
-  createAIModel(input: CreateAIModelInput!): CreateAIModelPayload!
-  createAIProvider(input: CreateAIProviderInput!): CreateAIProviderPayload! @cloud
   createAssistantSession(input: CreateAssistantSessionInput!): CreateAssistantSessionPayload! @cloud
   createAutomateSession(input: CreateAutomateSessionInput!): CreateAutomateSessionPayload!
   createBackup(projectId: ID!): CreateBackupPayload!
@@ -2558,9 +2246,9 @@ type MutationRoot {
   createFilterPreset(input: CreateFilterPresetInput!): CreateFilterPresetPayload! @cloud
   createFinding(requestId: ID!, input: CreateFindingInput!): CreateFindingPayload!
   createProject(input: CreateProjectInput!): CreateProjectPayload! @cloud
-  createReplayPipelineHttpSession(
+  createReplayPipelineHttpOneSession(
     input: CreateReplayPipelineSessionInput!
-  ): CreateReplayPipelineHttpSessionPayload! @cloud
+  ): CreateReplayPipelineHttpOneSessionPayload! @cloud
   createReplaySession(input: CreateReplaySessionInput!): CreateReplaySessionPayload! @cloud
   createReplaySessionCollection(
     input: CreateReplaySessionCollectionInput!
@@ -2576,12 +2264,6 @@ type MutationRoot {
   createUpstreamProxyHttp(input: CreateUpstreamProxyHttpInput!): CreateUpstreamProxyHttpPayload!
   createUpstreamProxySocks(input: CreateUpstreamProxySocksInput!): CreateUpstreamProxySocksPayload!
   createWorkflow(input: CreateWorkflowInput!): CreateWorkflowPayload! @cloud
-  definePluginPackageData(
-    id: ID!
-    input: DefinePluginPackageDataInput!
-  ): DefinePluginPackageDataPayload!
-  deleteAIModel(id: ID!): DeleteAIModelPayload!
-  deleteAIProvider(id: ID!): DeleteAIProviderPayload!
   deleteAssistantSession(id: ID!): DeleteAssistantSessionPayload!
   deleteAutomateEntries(ids: [ID!]!): DeleteAutomateEntriesPayload!
   deleteAutomateSession(id: ID!): DeleteAutomateSessionPayload!
@@ -2596,7 +2278,6 @@ type MutationRoot {
   deleteHostedFile(id: ID!): DeleteHostedFilePayload!
   deleteInterceptEntries(filter: HTTPQLInput, scopeId: ID): DeleteInterceptEntriesPayload!
   deleteInterceptEntry(id: ID!): DeleteInterceptEntryPayload!
-  deletePluginPackageData(id: ID!, key: String!): DeletePluginPackageDataPayload!
   deleteProject(id: ID!): DeleteProjectPayload!
   deleteReplaySessionCollection(id: ID!): DeleteReplaySessionCollectionPayload!
   deleteReplaySessions(ids: [ID!]!): DeleteReplaySessionsPayload!
@@ -2610,10 +2291,7 @@ type MutationRoot {
   deleteWorkflow(id: ID!): DeleteWorkflowPayload!
   dropInterceptMessage(id: ID!): DropInterceptMessagePayload!
   duplicateAutomateSession(id: ID!): DuplicateAutomateSessionPayload!
-  exportAutomateEntries(input: ExportAutomateEntriesInput!): ExportAutomateEntriesPayload! @cloud
   exportFindings(input: ExportFindingsInput!): ExportFindingsPayload!
-  exportPluginPackageData(input: ExportPluginPackageDataInput!): ExportPluginPackageDataPayload!
-    @cloud
   exportSitemapEntries(input: ExportSitemapEntriesInput!): ExportSitemapEntriesPayload! @cloud
   exportTamper(input: ExportTamperInput!): ExportTamperPayload! @cloud
   forwardInterceptMessage(
@@ -2681,12 +2359,9 @@ type MutationRoot {
   setGlobalConfigProject(input: SetConfigProjectInput!): SetConfigProjectPayload!
   setInstanceSettings(input: SetInstanceSettingsInput!): SetInstanceSettingsPayload!
   setInterceptOptions(input: InterceptOptionsInput!): SetInterceptOptionsPayload!
-  setPassthroughOptions(input: SetPassthroughOptionsInput): SetPassthroughOptionsPayload!
+  setPassthroughOptions(input: PassthroughOptionsInput!): SetPassthroughOptionsPayload!
   setPluginData(id: ID!, data: JSON!): SetPluginDataPayload!
-  setPluginPackageData(id: ID!, key: String!, data: JSON!): SetPluginPackageDataPayload!
   setProjectConfigStream(input: ProjectConfigStreamInput!): SetProjectConfigStreamPayload!
-  startAIProviderOAuthFlow(input: StartAIProviderOAuthFlowInput!): StartAIProviderOAuthFlowPayload!
-    @cloud
   startAuthenticationFlow: StartAuthenticationFlowPayload! @cloud
   startAutomateTask(automateSessionId: ID!): StartAutomateTaskPayload!
   startDeleteStreamWsMessageTask(
@@ -2696,7 +2371,7 @@ type MutationRoot {
     @cloud
   startReplayTask(sessionId: ID!): StartReplayTaskPayload! @cloud
   stopReplayWsTasks(taskIds: [ID!]!): StopReplayWsTaskPayload!
-  testAIProvider(input: TestAIProviderInput!): TestAIProviderPayload! @cloud
+  testAiProvider(input: TestAIProviderInput!): TestAIProviderPayload! @cloud
   testExtractor(input: TestExtractorInput!): TestExtractorPayload!
   testTamperRule(input: TestTamperRuleInput!): TestTamperRulePayload!
   testUpstreamProxyHttp(input: TestUpstreamProxyHttpInput!): TestUpstreamProxyHttpPayload!
@@ -2714,8 +2389,6 @@ type MutationRoot {
   track(input: TrackInput!): TrackPayload!
   uninstallPluginPackage(id: ID!): UninstallPluginPackagePayload!
   uninstallPluginPackages(ids: [ID!]!): UninstallPluginPackagesPayload!
-  updateAIModel(id: ID!, input: UpdateAIModelInput!): UpdateAIModelPayload!
-  updateAIProvider(id: ID!, input: UpdateAIProviderInput!): UpdateAIProviderPayload! @cloud
   updateAutomateSession(id: ID!, input: UpdateAutomateSessionInput!): UpdateAutomateSessionPayload!
     @cloud
   updateBrowser: UpdateBrowserPayload! @cloud
@@ -2728,9 +2401,9 @@ type MutationRoot {
     id: ID!
     input: UpdateReplayEntryDraftInput!
   ): UpdateReplayEntryDraftPayload!
-  updateReplayEntryHttpPipelineDraftHttpEntries(
+  updateReplayEntryHttpOnePipelineDraftHttpEntries(
     id: ID!
-    input: UpdateReplayEntryHttpPipelineDraftHttpEntriesInput!
+    input: UpdateReplayEntryHttpOnePipelineDraftHttpEntriesInput!
   ): UpdateReplayEntryDraftPayload!
   updateReplaySessionSettings(
     id: ID!
@@ -2771,20 +2444,6 @@ type OnboardingState {
   analytic: Boolean!
 }
 
-enum OpenAIProviderAPI {
-  COMPLETION
-  RESPONSE
-}
-
-input OpenAIProviderConfigurationInput {
-  api: OpenAIProviderAPI!
-  url: Url
-}
-
-input OpenRouterProviderConfigurationInput {
-  url: Url
-}
-
 enum Ordering {
   ASC
   DESC
@@ -2817,9 +2476,23 @@ type PageInfo {
 }
 
 type PassthroughOptions {
-  captureList: [String!]!
+  passthroughOptions: PassthroughOptionsObject
+}
+
+input PassthroughOptionsInput {
+  outofscope: Boolean!
+  targets: PassthroughTargets!
+}
+
+type PassthroughOptionsObject {
+  allowlist: [String!]
+  denylist: [String!]
   outOfScope: Boolean!
-  passthroughList: [String!]!
+}
+
+input PassthroughTargets {
+  allowlist: [String!]
+  denylist: [String!]
 }
 
 union PauseAutomateTaskError = UnknownIdUserError | OtherUserError
@@ -2950,29 +2623,6 @@ type PluginPackage {
   version: String!
 }
 
-type PluginPackageData {
-  flags: PluginPackageDataFlags!
-  key: String!
-  package: PluginPackage!
-  value: JSON
-}
-
-input PluginPackageDataFilter @oneOf {
-  ids: [ID!]
-}
-
-type PluginPackageDataFlags {
-  exportable: Boolean!
-}
-
-input PluginPackageDataFlagsInput {
-  exportable: Boolean
-}
-
-type PluginPackageDataSummary {
-  packagesImported: Int!
-}
-
 enum PluginPackageOrigin {
   FILE
   STORE
@@ -3072,10 +2722,6 @@ input QueryInput @oneOf {
 }
 
 type QueryRoot {
-  aiAwsProfiles: [AIAwsProfile!]!
-  aiProviderModels: [AIProviderModels!]!
-  aiProviderModelsById(providerId: ID!): AIProviderModels
-  aiProviders: [AIProvider!]!
   assistantModels: [AssistantModel!]! @cloud
   assistantSession(id: ID!): AssistantSession
   assistantSessions: [AssistantSession!]!
@@ -3149,10 +2795,7 @@ type QueryRoot {
   ): InterceptMessageConnection!
   interceptOptions: InterceptOptions!
   interceptStatus: InterceptStatus!
-  passthroughOptions: PassthroughOptions
-  pluginPackage(id: ID!): PluginPackage
-  pluginPackageByManifest(manifestId: ID!): PluginPackage
-  pluginPackageData(id: ID!, key: String!): PluginPackageData
+  passthroughOptions: PassthroughOptions!
   pluginPackages: [PluginPackage!]!
   projects: [Project!]! @cloud
   replayEntry(id: ID!, sessionKind: ReplaySessionKind!): ReplayEntry
@@ -3492,33 +3135,33 @@ type ReplayEntryHttpDraft {
   settings: ReplayEntryHttpSettings!
 }
 
-type ReplayEntryHttpPipeline implements ReplayEntry {
+type ReplayEntryHttpOnePipeline implements ReplayEntry {
   activeHttpEntry: ReplayEntryHttp
   createdAt: Timestamp!
-  draft: ReplayEntryHttpPipelineDraft
+  draft: ReplayEntryHttpOnePipelineDraft
   error: String
   httpEntries: [ReplayEntryHttp!]!
   id: ID!
   rank: Rank!
   session: ReplaySession!
-  settings: ReplayEntryHttpPipelineSettings!
+  settings: ReplayEntryHttpOnePipelineSettings!
 }
 
-type ReplayEntryHttpPipelineDraft {
-  settings: ReplayEntryHttpPipelineSettings!
+type ReplayEntryHttpOnePipelineDraft {
+  settings: ReplayEntryHttpOnePipelineSettings!
 }
 
-enum ReplayEntryHttpPipelineDraftHttpEntryOperationKind {
+enum ReplayEntryHttpOnePipelineDraftHttpEntryOperationKind {
   ADD
   RANK
   REMOVE
 }
 
-type ReplayEntryHttpPipelineSettings {
+type ReplayEntryHttpOnePipelineSettings {
   strategy: PipelineStrategy!
 }
 
-input ReplayEntryHttpPipelineSettingsInput {
+input ReplayEntryHttpOnePipelineSettingsInput {
   strategy: PipelineStrategyInput!
 }
 
@@ -3703,7 +3346,7 @@ type ReplaySessionHttp implements ReplaySession {
   settings: ReplaySessionHttpSettings
 }
 
-type ReplaySessionHttpPipeline implements ReplaySession {
+type ReplaySessionHttpOnePipeline implements ReplaySession {
   activeEntry: ReplayEntry
   collection: ReplaySessionCollection!
   entries(
@@ -3716,42 +3359,36 @@ type ReplaySessionHttpPipeline implements ReplaySession {
   id: ID!
   name: String!
   rank: Rank!
-  settings: ReplaySessionHttpPipelineSettings
+  settings: ReplaySessionHttpOnePipelineSettings
 }
 
-type ReplaySessionHttpPipelineSettings {
+type ReplaySessionHttpOnePipelineSettings {
   strategy: PipelineStrategy!
-  stripHttp2ConnectionHeaders: Boolean!
-  updateContentLength: Boolean!
 }
 
-input ReplaySessionHttpPipelineSettingsInput {
+input ReplaySessionHttpOnePipelineSettingsInput {
   strategy: PipelineStrategyInput!
-  stripHttp2ConnectionHeaders: Boolean! = true
-  updateContentLength: Boolean
 }
 
 type ReplaySessionHttpSettings {
   connectionClose: Boolean!
-  stripHttp2ConnectionHeaders: Boolean!
   updateContentLength: Boolean!
 }
 
 input ReplaySessionHttpSettingsInput {
   connectionClose: Boolean!
-  stripHttp2ConnectionHeaders: Boolean! = true
   updateContentLength: Boolean!
 }
 
 enum ReplaySessionKind {
   HTTP
-  HTTP_PIPELINE
+  HTTP_ONE_PIPELINE
   WS
 }
 
 input ReplaySessionSettingsInput @oneOf {
   http: ReplaySessionHttpSettingsInput
-  httpPipeline: ReplaySessionHttpPipelineSettingsInput
+  httpOnePipeline: ReplaySessionHttpOnePipelineSettingsInput
 }
 
 type ReplaySessionWs implements ReplaySession {
@@ -3898,7 +3535,6 @@ input RequestSourceInput @oneOf {
 type Response {
   alteration: Alteration!
   createdAt: Timestamp!
-  downloadUri: Uri!
   edited: Boolean!
   edits: [Response!]!
   id: ID!
@@ -4050,7 +3686,7 @@ type SendReplayTaskMessagePayload {
 scalar Sensitive
 
 type SetActiveReplayPipelineEntryHttpEntryPayload {
-  entry: ReplayEntryHttpPipeline
+  entry: ReplayEntryHttpOnePipeline
 }
 
 type SetActiveReplaySessionEntryPayload {
@@ -4071,6 +3707,7 @@ type SetConfigProjectPayload {
 }
 
 input SetInstanceSettingsInput @oneOf {
+  aiProvider: SettingsAIProviderInput
   analytics: SettingsAnalyticInput
   network: SettingsNetworkInput
   onboarding: SettingsOnboardingInput
@@ -4084,14 +3721,8 @@ type SetInterceptOptionsPayload {
   options: InterceptOptions!
 }
 
-input SetPassthroughOptionsInput {
-  captureList: [String!]!
-  outOfScope: Boolean!
-  passthroughList: [String!]!
-}
-
 type SetPassthroughOptionsPayload {
-  options: PassthroughOptions
+  options: PassthroughOptions!
 }
 
 union SetPluginDataError = UnknownIdUserError | PluginUserError | OtherUserError
@@ -4101,15 +3732,15 @@ type SetPluginDataPayload {
   plugin: Plugin
 }
 
-union SetPluginPackageDataError = UnknownIdUserError | OtherUserError
-
-type SetPluginPackageDataPayload {
-  error: SetPluginPackageDataError
-  success: Boolean!
-}
-
 type SetProjectConfigStreamPayload {
   config: ProjectConfigStream!
+}
+
+input SettingsAIProviderInput @oneOf {
+  anthropic: AIProviderAnthropicInput
+  google: AIProviderGoogleInput
+  openai: AIProviderOpenAIInput
+  openrouter: AIProviderOpenRouterInput
 }
 
 input SettingsAnalyticInput {
@@ -4207,30 +3838,6 @@ enum Source {
   REPLAY
   SAMPLE
   WORKFLOW
-}
-
-input StartAIProviderOAuthFlowDraftInput {
-  alias: Alias!
-  kind: AIProviderOAuthKind!
-}
-
-union StartAIProviderOAuthFlowError =
-  | UnknownIdUserError
-  | AliasTakenUserError
-  | AIUserError
-  | OtherUserError
-
-input StartAIProviderOAuthFlowInput @oneOf {
-  draft: StartAIProviderOAuthFlowDraftInput
-  id: ID
-}
-
-"""
-Cancel the task with `cancelTask`, its outcome comes with `finishedTask`.
-"""
-type StartAIProviderOAuthFlowPayload {
-  error: StartAIProviderOAuthFlowError
-  task: AIProviderOAuthTask
 }
 
 union StartAuthenticationFlowError =
@@ -4497,7 +4104,6 @@ input StreamWsMessageOrderInput {
 }
 
 type SubscriptionRoot {
-  createdAIProvider: CreatedAIProviderPayload!
   createdAssistantMessage: CreatedAssistantMessagePayload!
   createdAssistantMessageTask: CreatedAssistantMessageTaskPayload!
   createdAssistantSession: CreatedAssistantSessionPayload!
@@ -4532,7 +4138,6 @@ type SubscriptionRoot {
   createdUpstreamProxyHttp: CreatedUpstreamProxyHttpPayload!
   createdUpstreamProxySocks: CreatedUpstreamProxySocksPayload!
   createdWorkflow: CreatedWorkflowPayload!
-  deletedAIProvider: DeletedAIProviderPayload!
   deletedAssistantSession: DeletedAssistantSessionPayload!
   deletedAutomateEntry: DeletedAutomateEntryPayload!
   deletedAutomateSession: DeletedAutomateSessionPayload!
@@ -4549,7 +4154,6 @@ type SubscriptionRoot {
   deletedInterceptEntry: DeletedInterceptEntryPayload!
   deletedInterceptMessage: DeletedInterceptMessagePayload!
   deletedPluginPackage: DeletedPluginPackagePayload!
-  deletedPluginPackageData(packageId: ID): DeletedPluginPackageDataPayload!
   deletedProject: DeletedProjectPayload!
   deletedReplaySession: DeletedReplaySessionPayload!
   deletedReplaySessionCollection: DeletedReplaySessionCollectionPayload!
@@ -4573,9 +4177,6 @@ type SubscriptionRoot {
   startedDeleteInterceptEntriesTask: StartedDeleteInterceptEntriesTaskPayload!
   startedRestoreBackupTask: StartedRestoreBackupTaskPayload!
   startedTask: StartedTaskPayload!
-  updatedAIModelCatalog: UpdatedAIModelCatalogPayload!
-  updatedAIProvider: UpdatedAIProviderPayload!
-  updatedAIProviderAuthStatus: UpdatedAIProviderAuthStatusPayload!
   updatedAssistantMessageTask: UpdatedAssistantMessageTaskPayload!
   updatedAssistantSession: UpdatedAssistantSessionPayload!
   updatedAutomateEntry: UpdatedAutomateEntryPayload!
@@ -4600,7 +4201,6 @@ type SubscriptionRoot {
   updatedPassthroughOptions: UpdatedPassthroughOptionsPayload!
   updatedPlugin: UpdatedPluginPayload!
   updatedPluginPackage: UpdatedPluginPackagePayload!
-  updatedPluginPackageData(packageId: ID): UpdatedPluginPackageDataPayload!
   updatedProject: UpdatedProjectPayload!
   updatedReplayEntryDraft: UpdatedReplayEntryDraftPayload!
   updatedReplayEntryWs: UpdatedReplayEntryWsPayload!
@@ -5121,19 +4721,13 @@ enum TaskStatus {
   ERROR
 }
 
-input TestAIProviderDraftInput {
-  auth: AIProviderAuthInput
-  configuration: AIProviderConfigurationInput!
-}
+union TestAIProviderError = AIUserError | OtherUserError
 
-union TestAIProviderError = UnknownIdUserError | AIUserError | OtherUserError
-
-"""
-A draft or a stored provider.
-"""
 input TestAIProviderInput @oneOf {
-  draft: TestAIProviderDraftInput
-  id: ID
+  anthropic: AIProviderAnthropicInput
+  google: AIProviderGoogleInput
+  openai: AIProviderOpenAIInput
+  openrouter: AIProviderOpenRouterInput
 }
 
 type TestAIProviderPayload {
@@ -5294,48 +4888,6 @@ type UnsupportedPlatformUserError implements UserError {
   code: String!
 }
 
-union UpdateAIModelError = UnknownIdUserError | AIUserError | OtherUserError
-
-"""
-Omitted fields keep their value, null clears `reasoningEfforts` and `limits`.
-"""
-input UpdateAIModelInput {
-  capabilities: AIModelCapabilitiesInput
-  displayName: String
-  limits: AIModelLimitsInput
-  reasoningEfforts: [AIReasoningEffort!]
-}
-
-type UpdateAIModelPayload {
-  error: UpdateAIModelError
-  model: AIModel
-}
-
-union UpdateAIProviderError =
-  | UnknownIdUserError
-  | AliasTakenUserError
-  | AIUserError
-  | PermissionDeniedUserError
-  | CloudUserError
-  | OtherUserError
-
-input UpdateAIProviderInput {
-  alias: Alias!
-  """
-  Omitted to keep the stored credentials.
-  """
-  auth: AIProviderAuthInput
-  """
-  Omitted to keep the current configuration.
-  """
-  configuration: AIProviderConfigurationInput
-}
-
-type UpdateAIProviderPayload {
-  error: UpdateAIProviderError
-  provider: AIProvider
-}
-
 union UpdateAutomateSessionError = PermissionDeniedUserError | CloudUserError | OtherUserError
 
 input UpdateAutomateSessionInput {
@@ -5429,7 +4981,7 @@ type UpdateFindingPayload {
 
 input UpdateReplayEntryDraftInput @oneOf {
   http: UpdateReplayEntryHttpDraftInput
-  httpPipeline: UpdateReplayEntryHttpPipelineDraftInput
+  httpOnePipeline: UpdateReplayEntryHttpOnePipelineDraftInput
   ws: UpdateReplayEntryWsDraftInput
 }
 
@@ -5444,19 +4996,19 @@ input UpdateReplayEntryHttpDraftInput {
   settings: ReplayEntryHttpSettingsInput!
 }
 
-input UpdateReplayEntryHttpPipelineDraftHttpEntriesInput {
-  operations: [UpdateReplayEntryHttpPipelineDraftHttpEntryOperationInput!]!
+input UpdateReplayEntryHttpOnePipelineDraftHttpEntriesInput {
+  operations: [UpdateReplayEntryHttpOnePipelineDraftHttpEntryOperationInput!]!
 }
 
-input UpdateReplayEntryHttpPipelineDraftHttpEntryOperationInput {
+input UpdateReplayEntryHttpOnePipelineDraftHttpEntryOperationInput {
   httpEntryId: ID
-  operation: ReplayEntryHttpPipelineDraftHttpEntryOperationKind!
+  operation: ReplayEntryHttpOnePipelineDraftHttpEntryOperationKind!
   rank: RankInput
   requestSource: RequestSourceInput
 }
 
-input UpdateReplayEntryHttpPipelineDraftInput {
-  settings: ReplayEntryHttpPipelineSettingsInput!
+input UpdateReplayEntryHttpOnePipelineDraftInput {
+  settings: ReplayEntryHttpOnePipelineSettingsInput!
 }
 
 input UpdateReplayEntryWsDraftInput {
@@ -5571,19 +5123,6 @@ type UpdateWorkflowPayload {
   workflow: Workflow
 }
 
-type UpdatedAIModelCatalogPayload {
-  providerId: ID!
-}
-
-type UpdatedAIProviderAuthStatusPayload {
-  providerId: ID!
-  status: AIProviderAuthStatus!
-}
-
-type UpdatedAIProviderPayload {
-  provider: AIProvider!
-}
-
 type UpdatedAssistantMessageTaskPayload {
   task: AssistantMessageTask!
 }
@@ -5682,11 +5221,7 @@ type UpdatedInterceptStatusPayload {
 }
 
 type UpdatedPassthroughOptionsPayload {
-  options: PassthroughOptions
-}
-
-type UpdatedPluginPackageDataPayload {
-  packageData: PluginPackageData!
+  options: PassthroughOptions!
 }
 
 type UpdatedPluginPackagePayload {
@@ -5969,16 +5504,6 @@ type Workspace {
   generation: Int!
   id: ID!
   name: String!
-}
-
-enum XaiProviderAPI {
-  COMPLETION
-  RESPONSE
-}
-
-input XaiProviderConfigurationInput {
-  api: XaiProviderAPI!
-  url: Url
 }
 
 directive @cloud on FIELD_DEFINITION
